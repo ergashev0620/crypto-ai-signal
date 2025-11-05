@@ -1,35 +1,45 @@
+export const dynamic = "force-dynamic";
+
 export async function GET(req, { params }) {
   const { symbol } = params;
 
-  // Binance API'dan ma'lumot olish
   const res = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${symbol}`);
   const data = await res.json();
 
-  // Talab-taklif va o‘zgarishdan signal hisoblash
-  const change = parseFloat(data.priceChangePercent);
   const volume = parseFloat(data.volume);
+  const priceChange = parseFloat(data.priceChangePercent);
 
+  // Volume asosida signal
   let signal = "HOLD";
-  let buyProb = 50;
-  let sellProb = 50;
+  let buyProb = 0;
+  let sellProb = 0;
 
-  if (change > 1 && volume > 1000) {
+  // Volume kuchli, narx + bo‘lsa => BUY
+  if (volume > 1000000 && priceChange > 0.5) {
     signal = "BUY";
-    buyProb = 70 + Math.min(change, 30);
+    buyProb = 80 + Math.random() * 20; // 80–100%
     sellProb = 100 - buyProb;
-  } else if (change < -1) {
+  }
+  // Volume kuchli, narx - bo‘lsa => SELL
+  else if (volume > 1000000 && priceChange < -0.5) {
     signal = "SELL";
-    sellProb = 70 + Math.min(Math.abs(change), 30);
+    sellProb = 80 + Math.random() * 20;
     buyProb = 100 - sellProb;
+  } 
+  // Past volume bo‘lsa — HOLD
+  else {
+    signal = "HOLD";
+    buyProb = 50;
+    sellProb = 50;
   }
 
   return Response.json({
-    symbol,
+    symbol: data.symbol,
     price: parseFloat(data.lastPrice),
-    change,
+    change: priceChange,
     volume,
     signal,
-    buyProb,
-    sellProb,
+    buyProb: Math.round(buyProb),
+    sellProb: Math.round(sellProb),
   });
 }
